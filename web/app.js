@@ -24,6 +24,7 @@ let autoTimer = null;
 let hoverCol = -1;
 let previous = new Uint8Array(ROWS * COLS);
 let rng = mulberry32(4383);
+let resultDismissed = false;
 
 for (const item of HEURISTICS) {
   for (const select of [redSelect, yellowSelect]) {
@@ -71,6 +72,11 @@ document.querySelector("#step").addEventListener("click", () => stepOnce());
 document.querySelector("#auto").addEventListener("click", () => toggleAuto());
 document.querySelector("#lab-toggle").addEventListener("click", () => { labEl.hidden = false; });
 document.querySelector("#lab-close").addEventListener("click", () => { labEl.hidden = true; });
+document.querySelector("#result-close").addEventListener("click", () => {
+  resultDismissed = true;
+  document.querySelector("#result").hidden = true;
+});
+document.querySelector("#result-new").addEventListener("click", () => reset());
 labEl.addEventListener("click", (event) => { if (event.target === labEl) labEl.hidden = true; });
 depthInput.addEventListener("input", () => { depthOut.textContent = depthInput.value; describe(); });
 for (const select of [redSelect, yellowSelect, colorSelect]) select.addEventListener("change", describe);
@@ -88,6 +94,7 @@ function reset() {
   stopAuto();
   game = createGame();
   history = [];
+  resultDismissed = false;
   previous = new Uint8Array(ROWS * COLS);
   rng = mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0);
   render(false);
@@ -196,6 +203,7 @@ function render(animate) {
   document.querySelector("#player-yellow").classList.toggle("active", (!game.over && game.side === 2) || (game.over && game.winner === 2));
   namePlayers();
   statusEl.textContent = statusText();
+  showResult();
   document.querySelector("#undo").disabled = history.length === 0 || busy;
   describe();
   placeGhost();
@@ -217,6 +225,30 @@ function namePlayers() {
     coral.textContent = "Computer";
     teal.textContent = "You";
   }
+}
+
+function showResult() {
+  const panel = document.querySelector("#result");
+  if (!game.over || resultDismissed) {
+    panel.hidden = true;
+    return;
+  }
+  const moves = game.log.length;
+  const title = document.querySelector("#result-title");
+  const detail = document.querySelector("#result-detail");
+  if (game.winner === 0) {
+    title.textContent = "Draw";
+    detail.textContent = moves + " moves. Score even. Neither color connected four.";
+  } else {
+    title.textContent = statusText();
+    const humanIsCoral = Number(colorSelect.value) === 1;
+    const youWon = (game.winner === 1 && humanIsCoral) || (game.winner === 2 && !humanIsCoral);
+    const opponent = heuristicById(humanIsCoral ? yellowSelect.value : redSelect.value).name;
+    detail.textContent = mode === "human"
+      ? (youWon ? "Your score 1-0" : "Your score 0-1") + " against " + opponent + ". " + moves + " moves."
+      : "Score 1-0. " + moves + " moves.";
+  }
+  panel.hidden = false;
 }
 
 function statusText() {
@@ -283,16 +315,20 @@ async function loadBatch() {
     if (data.game !== "Connect Four") throw new Error("old");
     const table = document.createElement("table");
     const head = document.createElement("tr");
-    for (const label of ["Heuristic", "Games", "Wins", "Losses", "Draws", "Win rate"]) {
+    for (const label of ["Heuristic", "Games", "Win:loss", "Draws", "Win rate"]) {
       const th = document.createElement("th");
       th.textContent = label;
       head.append(th);
     }
     table.append(head);
+    const best = data.summary[0];
+    document.querySelector("#best-line").textContent = "Best heuristic: " + best.name
+      + ". Win-loss ratio " + best.wins + ":" + best.losses
+      + " in " + best.games + " games (" + (best.winRate * 100).toFixed(1) + "%).";
     data.summary.forEach((row, n) => {
       const tr = document.createElement("tr");
       if (n === 0) tr.className = "best";
-      for (const value of [row.name, row.games, row.wins, row.losses, row.draws, (row.winRate * 100).toFixed(1) + "%"]) {
+      for (const value of [row.name, row.games, row.wins + ":" + row.losses, row.draws, (row.winRate * 100).toFixed(1) + "%"]) {
         const td = document.createElement("td");
         td.textContent = String(value);
         tr.append(td);
@@ -309,5 +345,37 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function loadHumanScores() {
+  const target = document.querySelector("#human-scores");
+  try {
+    const response = await fetch("/experiments/human-games.json?ts=" + Date.now());
+    if (!response.ok) throw new Error("missing");
+    const games = await response.json();
+    const table = document.createElement("table");
+    const head = document.createElement("tr");
+    for (const label of ["Heuristic", "Moves", "Winner", "Score"]) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      head.append(th);
+    }
+    table.append(head);
+    for (const game of games) {
+      const tr = document.createElement("tr");
+      const score = game.winner === "red" ? "1-0" : game.winner === "yellow" ? "0-1" : "draw";
+      const winner = game.winner === "red" ? "You" : game.winner === "yellow" ? "Computer" : "Draw";
+      for (const value of [game.opponent, String(game.moves), winner, score]) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    target.replaceChildren(table);
+  } catch {
+    target.textContent = "The human scores are not loaded.";
+  }
+}
+
 render(false);
 loadBatch();
+loadHumanScores();

@@ -11,6 +11,7 @@
 </head>
 <body>
   <div class="screen">
+    <div class="play">
     <header class="players">
       <div class="player coral" id="player-red">
         <span class="pip"></span>
@@ -38,6 +39,30 @@
       <button class="text" id="new-game" type="button">New game</button>
       <button class="text" id="undo" type="button">Undo</button>
       <button class="text" id="lab-toggle" type="button">Settings</button>
+    </div>
+    </div>
+
+    <section class="performance">
+      <h2>Performance</h2>
+      <p class="best" id="best-line">Loading the 100-game results.</p>
+      <h3>AI vs AI win-loss ratio</h3>
+      <p class="hint">Each heuristic played 100 games against each of the other three. Depth 6.</p>
+      <div id="batch"></div>
+      <h3>Score against each heuristic</h3>
+      <p class="hint">One game as Coral, moving first. The score is 1 for a win and 0 for a loss.</p>
+      <div id="human-scores"></div>
+    </section>
+  </div>
+
+  <div class="result" id="result" hidden>
+    <div class="result-card">
+      <p class="result-kicker">Result</p>
+      <h2 id="result-title">Game over</h2>
+      <p id="result-detail"></p>
+      <div class="modes">
+        <button class="text" id="result-close" type="button">Close</button>
+        <button class="choice" id="result-new" type="button">New game</button>
+      </div>
     </div>
   </div>
 
@@ -72,8 +97,6 @@
         <button class="text" id="auto" type="button">Autoplay</button>
         <button class="text" id="step" type="button">One ply</button>
       </div>
-      <h2 class="later">AI vs AI batch</h2>
-      <div id="batch"></div>
     </div>
   </aside>
   <script type="module" src="/web/app.js"></script>

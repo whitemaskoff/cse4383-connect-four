@@ -19,12 +19,17 @@ button { cursor: pointer; }
 
 .screen {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(300px, 420px);
+  align-items: center;
+  gap: 28px;
+  padding: 28px 32px 40px;
+}
+.play {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 28px;
-  padding: 28px 16px 40px;
 }
 
 .players {
@@ -145,9 +150,40 @@ select { background: #1b2636; border: 1px solid var(--line); border-radius: 10px
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
 th { color: var(--teal); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.performance {
+  background: #243140;
+  border-radius: 20px;
+  padding: 18px 18px 8px;
+  align-self: center;
+}
+.performance h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); }
+.performance h3 { margin: 18px 0 6px; font-size: 15px; }
+.performance .best { margin: 0 0 8px; color: #d7ffe4; font-weight: 650; }
+.performance .hint { margin: 0 0 8px; }
+.result {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 18, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.result[hidden] { display: none; }
+.result-card {
+  width: min(360px, 100%);
+  background: #243140;
+  border-radius: 18px;
+  padding: 22px;
+  text-align: center;
+}
+.result-kicker { margin: 0; color: var(--teal); letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; }
+.result-card h2 { margin: 8px 0; font-size: 32px; }
+.result-card p { color: var(--muted); }
+.result-card .modes { justify-content: center; }
 .best { color: #b6e3a2; }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
+  .screen { grid-template-columns: 1fr; padding: 20px 16px 40px; }
   .players { grid-template-columns: 1fr; justify-items: center; }
   .player, .player.coral { justify-content: center; text-align: center; }
   .board { gap: 8px; padding: 10px; border-radius: 20px; }

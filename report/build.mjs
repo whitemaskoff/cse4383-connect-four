@@ -137,6 +137,7 @@ children.push(new Table({
     ["Serial", "________"],
     ["ID", "________"],
     ["Members", "One. The brief allows a group of at most three."],
+    ["Repository", "https://github.com/whitemaskoff/cse4383-connect-four"],
   ].map(([label, value]) => new TableRow({ children: [cell(label, 2400, true), cell(value, 7346)] })),
 }));
 children.push(para("Hard copy at class time on 26 December 2026. Soft copy of this .docx on Classroom by 11:59 PM the same day. The code zip uses the same serial and ID in its name. Serial and ID were not printed on the Classroom page, so those two blanks are filled by hand before upload, and the file is renamed to serial_ID.docx.", { before: 160 }));
