@@ -1,57 +1,66 @@
 import { HEURISTICS, heuristicById } from "../src/heuristics.mjs";
 import { chooseMove, mulberry32 } from "../src/search.mjs";
-import { COLS, ROWS, cloneGame, createGame, drop, index, legalColumns, sideName } from "../src/connect4.mjs";
+import {
+  COLS, ROWS, cloneGame, createGame, drop, index, legalColumns, sideName, winningCells,
+} from "../src/connect4.mjs";
 
 const boardEl = document.querySelector("#board");
-const columnsEl = document.querySelector("#columns");
+const ghostEl = document.querySelector("#ghost");
 const statusEl = document.querySelector("#status");
-const logEl = document.querySelector("#log");
-const blurbEl = document.querySelector("#blurb");
+const labEl = document.querySelector("#lab");
 const batchEl = document.querySelector("#batch");
-const localEl = document.querySelector("#local-record");
-const redCount = document.querySelector("#red-count");
-const yellowCount = document.querySelector("#yellow-count");
 const depthInput = document.querySelector("#depth");
 const depthOut = document.querySelector("#depth-out");
 const redSelect = document.querySelector("#red-h");
 const yellowSelect = document.querySelector("#yellow-h");
 const colorSelect = document.querySelector("#human-color");
+const blurbEl = document.querySelector("#blurb");
 
 let game = createGame();
 let history = [];
 let mode = "human";
 let busy = false;
 let autoTimer = null;
+let hoverCol = -1;
+let previous = new Uint8Array(ROWS * COLS);
 let rng = mulberry32(4383);
-const played = [];
 
 for (const item of HEURISTICS) {
   for (const select of [redSelect, yellowSelect]) {
     const option = document.createElement("option");
     option.value = item.id;
-    option.textContent = item.short + " · " + item.name;
+    option.textContent = item.name;
     select.append(option);
   }
 }
 redSelect.value = "windows";
-yellowSelect.value = "threats";
+yellowSelect.value = "windows";
 
-for (let col = 0; col < COLS; col += 1) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = String(col + 1);
-  button.addEventListener("click", () => onColumn(col));
-  columnsEl.append(button);
-}
 for (let row = ROWS - 1; row >= 0; row -= 1) {
   for (let col = 0; col < COLS; col += 1) {
-    const slot = document.createElement("div");
+    const slot = document.createElement("button");
+    slot.type = "button";
     slot.className = "slot";
     slot.dataset.row = String(row);
     slot.dataset.col = String(col);
+    slot.setAttribute("aria-label", "Column " + (col + 1));
+    slot.addEventListener("click", () => onColumn(col));
     boardEl.append(slot);
   }
 }
+
+boardEl.addEventListener("mousemove", (event) => {
+  const slot = event.target.closest("[data-col]");
+  const next = slot ? Number(slot.dataset.col) : -1;
+  if (next !== hoverCol) {
+    hoverCol = next;
+    placeGhost();
+  }
+});
+boardEl.addEventListener("mouseleave", () => {
+  hoverCol = -1;
+  ghostEl.hidden = true;
+});
 
 document.querySelector("#mode-human").addEventListener("click", () => setMode("human"));
 document.querySelector("#mode-watch").addEventListener("click", () => setMode("watch"));
@@ -60,7 +69,10 @@ document.querySelector("#new-game").addEventListener("click", () => reset());
 document.querySelector("#undo").addEventListener("click", () => undo());
 document.querySelector("#step").addEventListener("click", () => stepOnce());
 document.querySelector("#auto").addEventListener("click", () => toggleAuto());
-depthInput.addEventListener("input", () => { depthOut.textContent = depthInput.value; });
+document.querySelector("#lab-toggle").addEventListener("click", () => { labEl.hidden = false; });
+document.querySelector("#lab-close").addEventListener("click", () => { labEl.hidden = true; });
+labEl.addEventListener("click", (event) => { if (event.target === labEl) labEl.hidden = true; });
+depthInput.addEventListener("input", () => { depthOut.textContent = depthInput.value; describe(); });
 for (const select of [redSelect, yellowSelect, colorSelect]) select.addEventListener("change", describe);
 
 function setMode(next) {
@@ -76,8 +88,9 @@ function reset() {
   stopAuto();
   game = createGame();
   history = [];
+  previous = new Uint8Array(ROWS * COLS);
   rng = mulberry32((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-  render();
+  render(false);
   maybeComputerOpens();
 }
 
@@ -85,7 +98,8 @@ function undo() {
   stopAuto();
   if (!history.length || busy) return;
   game = history.pop();
-  render();
+  previous = game.cells.slice();
+  render(false);
 }
 
 function humanTurn() {
@@ -99,25 +113,25 @@ function onColumn(col) {
   if (!legalColumns(game).includes(col)) return;
   history.push(cloneGame(game));
   drop(game, col);
-  render();
-  if (game.over) remember();
-  else if (mode === "human") void computerMove();
+  thunk();
+  render(true);
+  if (!game.over && mode === "human") void computerMove();
 }
 
 async function computerMove() {
   if (game.over || humanTurn()) return;
   busy = true;
-  render();
-  await wait(20);
+  render(false);
+  await wait(40);
   const heuristic = heuristicById(game.side === 1 ? redSelect.value : yellowSelect.value);
   const choice = chooseMove(game, Number(depthInput.value), heuristic.fn, rng);
   history.push(cloneGame(game));
   drop(game, choice.col);
+  thunk();
   busy = false;
-  render();
-  if (game.over) remember();
-  else if (mode === "watch" && autoTimer) scheduleAuto();
-  else if (mode === "human" && !humanTurn()) void computerMove();
+  render(true);
+  if (!game.over && mode === "watch" && autoTimer) scheduleAuto();
+  else if (!game.over && mode === "human" && !humanTurn()) void computerMove();
 }
 
 function stepOnce() {
@@ -128,7 +142,7 @@ function stepOnce() {
 function toggleAuto() {
   if (autoTimer) {
     stopAuto();
-    render();
+    render(false);
     return;
   }
   if (mode !== "watch") setMode("watch");
@@ -140,111 +154,125 @@ function scheduleAuto() {
   autoTimer = setTimeout(() => {
     autoTimer = null;
     if (!game.over) void computerMove();
-  }, 280);
-  render();
+  }, 360);
+  document.querySelector("#auto").textContent = "Stop";
 }
 
 function stopAuto() {
   if (autoTimer) clearTimeout(autoTimer);
   autoTimer = null;
+  document.querySelector("#auto").textContent = "Autoplay";
 }
 
 function maybeComputerOpens() {
   if (mode === "human" && !humanTurn() && !game.over) void computerMove();
 }
 
-function render() {
-  let red = 0;
-  let yellow = 0;
-  for (const disc of game.cells) {
-    if (disc === 1) red += 1;
-    if (disc === 2) yellow += 1;
-  }
-  redCount.textContent = String(red);
-  yellowCount.textContent = String(yellow);
-  const open = new Set(legalColumns(game));
-  for (let col = 0; col < COLS; col += 1) {
-    const button = columnsEl.children[col];
-    button.disabled = busy || game.over || !humanTurn() || !open.has(col);
-  }
-  const slots = boardEl.children;
-  for (let i = 0; i < slots.length; i += 1) {
-    const row = Number(slots[i].dataset.row);
-    const col = Number(slots[i].dataset.col);
+function render(animate) {
+  const wins = winningCells(game.cells);
+  const last = game.log[game.log.length - 1];
+  const lastCol = last ? last.col - 1 : -1;
+  const lastRow = lastCol >= 0 ? game.heights[lastCol] - 1 : -1;
+  for (const slot of boardEl.children) {
+    const row = Number(slot.dataset.row);
+    const col = Number(slot.dataset.col);
     const disc = game.cells[index(row, col)];
-    slots[i].replaceChildren();
-    if (disc) {
-      const piece = document.createElement("span");
-      piece.className = "disc " + (disc === 1 ? "red" : "yellow");
-      slots[i].append(piece);
-    }
+    const was = previous[index(row, col)];
+    slot.replaceChildren();
+    if (!disc) continue;
+    const piece = document.createElement("span");
+    const color = disc === 1 ? "coral" : "teal";
+    const fresh = animate && was === 0;
+    piece.className = "disc " + color
+      + (fresh ? " fall" : "")
+      + (row === lastRow && col === lastCol ? " last" : "")
+      + (wins.has(index(row, col)) ? " win" : "");
+    if (fresh) piece.style.setProperty("--rows", String(ROWS - 1 - row));
+    slot.append(piece);
   }
-  logEl.replaceChildren();
-  game.log.forEach((item, n) => {
-    const li = document.createElement("li");
-    const who = document.createElement("span");
-    who.className = "who";
-    who.textContent = (n + 1) + ". " + item.side;
-    const move = document.createElement("span");
-    move.textContent = "column " + item.col;
-    li.append(who, move);
-    logEl.append(li);
-  });
-  logEl.scrollTop = logEl.scrollHeight;
-  statusEl.innerHTML = statusText(open);
-  describe();
-  document.querySelector("#auto").textContent = autoTimer ? "Stop" : "Autoplay";
+  previous = game.cells.slice();
+  const coralTurn = !game.over && game.side === 1;
+  document.querySelector("#player-red").classList.toggle("active", coralTurn || (game.over && game.winner === 1));
+  document.querySelector("#player-yellow").classList.toggle("active", (!game.over && game.side === 2) || (game.over && game.winner === 2));
+  namePlayers();
+  statusEl.textContent = statusText();
   document.querySelector("#undo").disabled = history.length === 0 || busy;
+  describe();
+  placeGhost();
 }
 
-function statusText(open) {
-  if (busy) return "The computer is searching the game tree.";
-  if (game.over) {
-    if (game.winner === 0) return "Draw. The board is full.";
-    return "<em>" + (game.winner === 1 ? "Red" : "Yellow") + "</em> connects four.";
+function namePlayers() {
+  const coral = document.querySelector("#name-red");
+  const teal = document.querySelector("#name-yellow");
+  if (mode === "two") {
+    coral.textContent = "Player 1";
+    teal.textContent = "Player 2";
+  } else if (mode === "watch") {
+    coral.textContent = "Coral";
+    teal.textContent = "Teal";
+  } else if (Number(colorSelect.value) === 1) {
+    coral.textContent = "You";
+    teal.textContent = "Computer";
+  } else {
+    coral.textContent = "Computer";
+    teal.textContent = "You";
   }
-  const who = sideName(game.side);
-  const label = who === "red" ? "Red" : "Yellow";
-  const columns = [...open].map((col) => col + 1).join(", ");
-  return label + " to move. Open columns: " + columns + ".";
+}
+
+function statusText() {
+  if (busy) return "Thinking";
+  if (game.over) {
+    if (game.winner === 0) return "Draw";
+    const coral = game.winner === 1;
+    if (mode === "human") {
+      const youWon = (coral && Number(colorSelect.value) === 1) || (!coral && Number(colorSelect.value) === 2);
+      return youWon ? "You win" : "Computer wins";
+    }
+    return (coral ? "Coral" : "Teal") + " wins";
+  }
+  if (humanTurn()) return mode === "two" ? (game.side === 1 ? "Player 1" : "Player 2") : "Your turn";
+  return "Computer";
 }
 
 function describe() {
-  const shownId = mode === "human"
-    ? (Number(colorSelect.value) === 1 ? yellowSelect.value : redSelect.value)
-    : redSelect.value;
-  const shown = heuristicById(shownId);
-  blurbEl.textContent = shown.short + " " + shown.name + ". " + shown.summary + " Depth " + depthInput.value + " looks that many plies ahead, and a shorter win is preferred to a later one.";
+  const shown = heuristicById(mode === "human" && Number(colorSelect.value) === 1 ? yellowSelect.value : redSelect.value);
+  blurbEl.textContent = shown.name + ". " + shown.summary;
 }
 
-function remember() {
-  if (mode === "watch") return;
-  played.push({
-    human: mode === "human" ? sideName(Number(colorSelect.value)) : "both",
-    red: redSelect.value,
-    yellow: yellowSelect.value,
-    depth: Number(depthInput.value),
-    winner: sideName(game.winner),
-    moves: game.log.length,
-  });
-  const table = document.createElement("table");
-  const head = document.createElement("tr");
-  for (const label of ["#", "You", "Red", "Yellow", "Winner", "Plies"]) {
-    const th = document.createElement("th");
-    th.textContent = label;
-    head.append(th);
+function placeGhost() {
+  if (hoverCol < 0 || busy || game.over || !humanTurn() || game.heights[hoverCol] >= ROWS) {
+    ghostEl.hidden = true;
+    return;
   }
-  table.append(head);
-  played.forEach((item, n) => {
-    const tr = document.createElement("tr");
-    for (const value of [String(n + 1), item.human, item.red, item.yellow, item.winner, String(item.moves)]) {
-      const td = document.createElement("td");
-      td.textContent = value;
-      tr.append(td);
-    }
-    table.append(tr);
-  });
-  localEl.replaceChildren(table);
+  const row = game.heights[hoverCol];
+  const slot = slotAt(row, hoverCol);
+  const board = boardEl.getBoundingClientRect();
+  const hole = slot.getBoundingClientRect();
+  ghostEl.hidden = false;
+  ghostEl.className = "ghost " + (game.side === 1 ? "coral" : "teal");
+  ghostEl.style.left = (hole.left - board.left + hole.width * 0.07) + "px";
+  ghostEl.style.top = (hole.top - board.top + hole.height * 0.07) + "px";
+  ghostEl.style.width = (hole.width * 0.86) + "px";
+  ghostEl.style.height = (hole.height * 0.86) + "px";
+}
+
+function slotAt(row, col) {
+  return boardEl.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
+}
+
+function thunk() {
+  try {
+    const context = new AudioContext();
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.frequency.value = 180;
+    gain.gain.setValueAtTime(0.05, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(context.destination);
+    osc.start();
+    osc.stop(context.currentTime + 0.12);
+  } catch { /* sound is optional */ }
 }
 
 async function loadBatch() {
@@ -252,7 +280,7 @@ async function loadBatch() {
     const response = await fetch("/experiments/results.json?ts=" + Date.now());
     if (!response.ok) throw new Error("missing");
     const data = await response.json();
-    if (data.game !== "Connect Four") throw new Error("old results");
+    if (data.game !== "Connect Four") throw new Error("old");
     const table = document.createElement("table");
     const head = document.createElement("tr");
     for (const label of ["Heuristic", "Games", "Wins", "Losses", "Draws", "Win rate"]) {
@@ -264,21 +292,16 @@ async function loadBatch() {
     data.summary.forEach((row, n) => {
       const tr = document.createElement("tr");
       if (n === 0) tr.className = "best";
-      for (const value of [row.name, String(row.games), String(row.wins), String(row.losses), String(row.draws), (row.winRate * 100).toFixed(1) + "%"]) {
+      for (const value of [row.name, row.games, row.wins, row.losses, row.draws, (row.winRate * 100).toFixed(1) + "%"]) {
         const td = document.createElement("td");
-        td.textContent = value;
+        td.textContent = String(value);
         tr.append(td);
       }
       table.append(tr);
     });
-    const note = document.createElement("p");
-    note.className = "hint";
-    note.textContent = data.complete
-      ? "Complete. Depth " + data.depth + ", " + data.gamesPerPair + " games per pairing, colors swapped every game."
-      : "In progress. " + data.finishedPairs + " of " + data.pairCount + " pairings are saved.";
-    batchEl.replaceChildren(note, table);
+    batchEl.replaceChildren(table);
   } catch {
-    batchEl.textContent = "The Connect Four batch is not available yet.";
+    batchEl.textContent = "The batch file is not loaded.";
   }
 }
 
@@ -286,5 +309,5 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-render();
+render(false);
 loadBatch();

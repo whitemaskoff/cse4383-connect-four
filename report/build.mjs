@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun,
-  Packer, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun,
-  VerticalAlign, WidthType,
+  Packer, PageBreak, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow,
+  TextRun, VerticalAlign, WidthType,
 } from "docx";
 
 const CONTENT = 9746;
@@ -11,7 +11,6 @@ const humans = JSON.parse(readFileSync(new URL("../experiments/human-games.json"
 if (results.game !== "Connect Four" || !results.complete) throw new Error("Connect Four tournament is not complete");
 if (humans.length < 4) throw new Error("need one human game against each heuristic");
 
-const repo = "https://github.com/whitemaskoff/cse4383-connect-four";
 const ink = "1A1A1A";
 const muted = "5C6570";
 const line = { style: BorderStyle.SINGLE, size: 4, color: "D0D5DD" };
@@ -84,6 +83,9 @@ function png(file, maxWidth) {
 function caption(text) {
   return para(text, { size: 18, italics: true, color: muted, align: AlignmentType.CENTER, after: 200 });
 }
+function page() {
+  return new Paragraph({ children: [new PageBreak()] });
+}
 function codeBlock(source) {
   return source.replace(/\t/g, "  ").split("\n").map((line) => new Paragraph({
     spacing: { before: 0, after: 0, line: 240 },
@@ -104,15 +106,15 @@ const sumRows = summary.map((row) => [
   String(row.wins),
   String(row.losses),
   String(row.draws),
+  row.wins + ":" + row.losses,
   (row.winRate * 100).toFixed(1) + "%",
-  String(row.avgMoves),
 ]);
-const humanRows = humans.map((game, index) => [
-  String(index + 1),
+const humanRows = humans.map((game) => [
   game.opponent,
-  game.winner === "red" ? "Human win" : game.winner === "yellow" ? "Computer win" : "Draw",
+  "Coral, first",
+  game.winner === "yellow" ? "Computer" : game.winner === "red" ? "Human" : "Draw",
   String(game.moves),
-  game.line,
+  game.winner === "yellow" ? "0-1" : game.winner === "red" ? "1-0" : "draw",
 ]);
 
 const children = [];
@@ -132,17 +134,19 @@ children.push(new Table({
     ["Instructor", "Saha Kuljit Shantanu, Lecturer, Department of CSE"],
     ["Submission date", "26 December 2026"],
     ["Student", "Sazzat Zilan"],
-    ["Serial / ID", "To be written on the cover before submission. They were not printed on the Classroom page."],
-    ["Repository", repo],
+    ["Serial", "________"],
+    ["ID", "________"],
+    ["Members", "One. The brief allows a group of at most three."],
   ].map(([label, value]) => new TableRow({ children: [cell(label, 2400, true), cell(value, 7346)] })),
 }));
-children.push(para("One member. The class allows a group of at most three.", { before: 160 }));
-children.push(para("Hard copy at class time on 26 December 2026. Soft copy, this .docx file, on Classroom by 11:59 PM the same day. The code is the zip of this project."));
+children.push(para("Hard copy at class time on 26 December 2026. Soft copy of this .docx on Classroom by 11:59 PM the same day. The code zip uses the same serial and ID in its name. Serial and ID were not printed on the Classroom page, so those two blanks are filled by hand before upload, and the file is renamed to serial_ID.docx.", { before: 160 }));
+children.push(page());
 
 children.push(h1("Assignment question"));
 children.push(para("Company X makes two-player games. A child who arrives first has to wait for an opponent. The company wants a competitive computer opponent, and an experiment that shows which way of judging a position is the strongest."));
 children.push(para("Two agents play at least 100 games with at least four heuristics. The experiment reports the win-loss ratio and names the best heuristic. A person then plays each heuristic. The game may be Connect Four. Tic-tac-toe is not allowed."));
-children.push(para("The required product is an adversarial-search program, the win-loss ratio for every heuristic, a justified choice of the best heuristic, human-versus-computer scores, a GitHub repository, and this report in the order the brief demands. The KPA justification closes the report."));
+children.push(para("The required product is an adversarial-search program, the win-loss ratio for every heuristic, a justified choice of the best heuristic, human-versus-computer scores, a GitHub record of the work, and this report in the order the brief demands. The KPA justification closes the report."));
+children.push(page());
 
 children.push(h1("Rubric for the member"));
 children.push(para("Name: Sazzat Zilan. Section: I. Serial: ________. ID: ________. Obtained marks are left blank for the instructor."));
@@ -157,12 +161,22 @@ children.push(table(
   ],
   [2800, 800, 5146, 1000],
 ));
-children.push(para("Total maximum: 100.", { before: 120 }));
+children.push(para("Total maximum: 100. Obtained marks are left blank for the instructor.", { before: 120 }));
+children.push(page());
 
 children.push(h1("Contents"));
-for (const line of ["1. Introduction", "2. Objective and background", "3. Methodology", "4. Findings and comparison", "5. Conclusion", "6. Source code", "7. KPA justification"]) {
-  children.push(para(line, { after: 60 }));
+for (const line of [
+  "1. Introduction: problem, game tree, and adversarial search",
+  "2. Objectives, tasks, and background study",
+  "3. Methodology, with snapshots of play",
+  "4. Findings, comparison, stack, and how the requirements are met",
+  "5. Conclusion: the heuristic for Company X",
+  "6. Source code",
+  "7. KPA justification",
+]) {
+  children.push(para(line, { after: 80 }));
 }
+children.push(page());
 
 children.push(h1("1. Introduction"));
 children.push(para("Connect Four is played on a grid of seven columns and six rows. Red plays first. A move chooses a column, and the disc falls to the lowest empty cell in that column. Four discs of one color in a horizontal, vertical, or diagonal line win. If the board fills with no such line, the game is a draw."));
@@ -204,7 +218,7 @@ if (existsSync(opening)) {
 }
 if (existsSync(midgame)) {
   children.push(png(midgame, 520));
-  children.push(caption("Figure 2. Red has played column 4. The threat heuristic, playing Yellow at depth 6, answered in column 5."));
+  children.push(caption("Figure 2. A game in progress. The white dot marks the disc that was just played."));
 }
 
 children.push(h1("4. Findings and comparison"));
@@ -213,7 +227,7 @@ children.push(para("Six hundred games were finished. In each row, A is the first
 children.push(table(["Pairing", "A wins", "B wins", "Draws", "A win rate"], pairRows, [3200, 1600, 1600, 1600, 1746]));
 children.push(para("Each heuristic's 300 games, put together:", { before: 160 }));
 children.push(table(
-  ["Heuristic", "Games", "Wins", "Losses", "Draws", "Win rate", "Avg plies"],
+  ["Heuristic", "Games", "Wins", "Losses", "Draws", "Win:loss", "Win rate"],
   sumRows,
   [2300, 1100, 1100, 1200, 1100, 1446, 1500],
 ));
@@ -227,9 +241,27 @@ if (existsSync(batch)) {
 }
 
 children.push(h2("4.2 Human against each heuristic"));
-children.push(para("The human played Red once against each heuristic. These are single games. They show how the heuristic feels at the board. They are not a second 100-game sample."));
-children.push(table(["Game", "Computer", "Result", "Plies", "Columns"], humanRows, [900, 1600, 1600, 1000, 4646]));
+children.push(para("The human played Coral, and moved first, once against each heuristic. The computer played Teal at depth 6. The score of a Connect Four game is 1 for the winner and 0 for the loser. These four games are the human sample. They are not a second 100-game trial."));
+children.push(table(["Computer heuristic", "Human", "Winner", "Moves", "Score"], humanRows, [2200, 1800, 1800, 1400, 2546]));
 children.push(para(humanText(humans, summary), { before: 160 }));
+children.push(h2("4.3 How the requirements are covered"));
+children.push(table(
+  ["Requirement", "Where it is met"],
+  [
+    ["A two-player game other than tic-tac-toe", "Connect Four, seven columns by six rows, with gravity."],
+    ["An adversarial search algorithm", "Negamax minimax with alpha-beta, depth 6. Section 3.2 and src/search.mjs."],
+    ["At least four heuristics", "Center columns, four-cell windows, threats, and the positional map."],
+    ["100 AI-versus-AI games for each heuristic", "Each heuristic plays 300 games: 100 against each of the other three."],
+    ["Win-loss ratio for every heuristic", "The table in section 4.1. Windows is 184:76."],
+    ["A justified best heuristic", best.name + ", from the 600-game comparison, not from one game."],
+    ["A human game against every heuristic, with the score", "Section 4.2. Four games, each scored 0-1 or 1-0."],
+    ["A comparative study of why the scores differ", "Sections 4.1 and 4.2."],
+    ["A report in the required order, as .docx", "Cover, question, rubric, contents, parts 1 to 6, then this KPA section."],
+    ["Source code, arranged and readable", "Section 6, and the same files in the code zip."],
+  ],
+  [3600, 6146],
+));
+children.push(para("The stack is JavaScript on Node.js. The board in the browser imports the same files the batch imports, so a move on the page is the same rule and the same search as a move in the 600 games. Depth 6 is the look-ahead. The leaf heuristic only scores a quiet position. The search is what looks several replies ahead, and a win found sooner outranks a win found later.", { before: 160 }));
 
 children.push(h1("5. Conclusion"));
 children.push(para("For Company X, the heuristic to ship is " + best.name + ". In 300 games against the other three evaluations, at the same depth, it won " + best.wins + " and lost " + best.losses + ". " + whyBest(best.id)));
@@ -237,13 +269,13 @@ children.push(para("A center-only score is the wrong thing to show a waiting pla
 children.push(para("The limits should be said plainly. Depth 6 is not a perfect Connect Four player from the opening. The threat heuristic counts cells that complete four, but it does not by itself plan a double threat two moves later. That planning is the search's job. The tie-break among equal columns changes which symmetric line is played, not which evaluated column is preferred. The human sample is four games."));
 
 children.push(h1("6. Source code"));
-children.push(para("The rules, the heuristics, the search, and one game are four files. The page and the batch both import them. The listing below is those files."));
-children.push(para("Repository: " + repo));
+children.push(para("The rules, the heuristics, the search, and one game are four files. The page and the batch both import them. The listing below is those files. The code zip contains the same text."));
 for (const file of ["src/connect4.mjs", "src/heuristics.mjs", "src/search.mjs", "src/match.mjs"]) {
   children.push(h2(file));
   children.push(...codeBlock(readFileSync(new URL("../" + file, import.meta.url), "utf8")));
 }
 
+children.push(page());
 children.push(h1("7. KPA justification"));
 children.push(para("This section answers the KPA sheet for PO2. The attributes are K3, K4, P1, P2, and P3."));
 children.push(h2("K3 and K4, and P1, depth of knowledge"));

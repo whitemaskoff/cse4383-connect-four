@@ -114,3 +114,25 @@ export function undoPlace(game, col, row) {
 export function winnerOf(game) {
   return sideName(game.winner);
 }
+
+export function winningCells(cells) {
+  const marked = new Set();
+  const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const player = cells[index(row, col)];
+      if (!player) continue;
+      for (const [dr, dc] of directions) {
+        const line = [];
+        for (let step = 0; step < 4; step += 1) {
+          const r = row + dr * step;
+          const c = col + dc * step;
+          if (!inRange(r, c) || cells[index(r, c)] !== player) break;
+          line.push(index(r, c));
+        }
+        if (line.length === 4) line.forEach((cell) => marked.add(cell));
+      }
+    }
+  }
+  return marked;
+}
