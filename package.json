@@ -1,0 +1,19 @@
+{
+  "name": "cse4383-othello-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CSE 4383 adversarial-search assignment: Othello with minimax, four heuristics, and a repeatable AI-vs-AI experiment.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "bench": "node experiments/bench.mjs",
+    "experiment": "node experiments/tournament.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "docx": "^9.21.0"
+  }
+}
