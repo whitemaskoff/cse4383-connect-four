@@ -36,5 +36,5 @@ const server = createServer(async (request, response) => {
 
 const port = Number(process.env.PORT || 4383);
 server.listen(port, () => {
-  console.log("Othello Lab http://localhost:" + port);
+  console.log("Connect Four Lab http://localhost:" + port);
 });

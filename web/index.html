@@ -3,42 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Othello Lab · CSE 4383</title>
+  <title>Connect Four Lab · CSE 4383</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@380;520;650&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Outfit:wght@380;520;650&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/web/styles.css">
 </head>
 <body>
   <main class="wrap">
     <header class="top">
       <div>
-        <h1 class="mark">Othello <span>Lab</span></h1>
-        <p class="lede">A two-player Othello engine. Every computer move is chosen by alpha-beta minimax. The four heuristics are the only thing that changes between agents.</p>
+        <h1 class="mark">Connect <span>Four</span></h1>
+        <p class="lede">Two players, seven columns, six rows. Every computer move is chosen by alpha-beta minimax. The four heuristics are the only thing that changes between agents.</p>
       </div>
       <p class="course"><strong>CSE 4383</strong><br>Artificial Intelligence and Expert Systems<br>IUBAT · Section I</p>
     </header>
-
     <section class="stage">
       <div class="table">
-        <div class="frame">
-          <div class="coords">
-            <div class="ranks" id="ranks"></div>
-            <div>
-              <div class="board" id="board" role="grid" aria-label="Othello board"></div>
-              <div class="files" id="files"></div>
-            </div>
-          </div>
+        <div class="board-wrap">
+          <div class="columns" id="columns"></div>
+          <div class="board" id="board" role="grid" aria-label="Connect Four board"></div>
         </div>
       </div>
-
       <aside class="panel">
         <section class="card">
           <h2>Match</h2>
           <div class="scoreline">
-            <div class="sidebox"><span>Black</span><b id="black-score">2</b></div>
+            <div class="sidebox"><span>Red</span><b id="red-count">0</b></div>
             <div class="vs">VS</div>
-            <div class="sidebox"><span>White</span><b id="white-score">2</b></div>
+            <div class="sidebox"><span>Yellow</span><b id="yellow-count">0</b></div>
           </div>
           <p class="status" id="status"></p>
           <div class="row">
@@ -47,23 +40,22 @@
             <button class="choice" id="mode-two" aria-pressed="false" type="button">Two players</button>
           </div>
         </section>
-
         <section class="card">
           <h2>Agents</h2>
           <label>Your color
             <select id="human-color">
-              <option value="0">Black, you move first</option>
-              <option value="1">White, computer moves first</option>
+              <option value="1">Red, you move first</option>
+              <option value="2">Yellow, computer moves first</option>
             </select>
           </label>
-          <label>Black heuristic
-            <select id="black-h"></select>
+          <label>Red heuristic
+            <select id="red-h"></select>
           </label>
-          <label>White heuristic
-            <select id="white-h"></select>
+          <label>Yellow heuristic
+            <select id="yellow-h"></select>
           </label>
-          <label>Look-ahead depth <output id="depth-out">4</output>
-            <input id="depth" type="range" min="2" max="5" value="4">
+          <label>Look-ahead depth <output id="depth-out">6</output>
+            <input id="depth" type="range" min="2" max="8" value="6">
           </label>
           <p class="hint" id="blurb"></p>
           <div class="row">
@@ -73,19 +65,16 @@
             <button class="ghost" id="step" type="button">One ply</button>
           </div>
         </section>
-
         <section class="card">
           <h2>Move record</h2>
           <ol class="log" id="log"></ol>
         </section>
       </aside>
     </section>
-
-    <section class="card record" id="record">
+    <section class="card record">
       <h2>Finished games on this page</h2>
-      <p class="hint">Human games played here are kept in the browser until you copy them. The 100-game batch is loaded from the experiment file when it is present.</p>
       <div id="local-record"></div>
-      <h2 style="margin-top:18px">AI vs AI batch</h2>
+      <h2 class="later">AI vs AI batch</h2>
       <div id="batch"></div>
     </section>
   </main>

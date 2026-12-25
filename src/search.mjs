@@ -1,108 +1,55 @@
-import { applyMove, legalMoves, popcount, indices } from "./othello.mjs";
-import { POSITIONAL_WEIGHTS } from "./heuristics.mjs";
+import { COLS, legalColumns, placeForSearch, undoPlace } from "./connect4.mjs";
 
-const CORNER_BONUS = 1000;
-const ENDGAME_EMPTY = 6;
 const WIN = 100000;
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
 
-function outcome(me, opp) {
-  const diff = popcount(me) - popcount(opp);
-  if (diff > 0) return WIN + diff;
-  if (diff < 0) return -WIN + diff;
-  return 0;
-}
-
-function keyOf(black, white, side) {
-  return (black << 65n) ^ white ^ BigInt(side);
-}
-
-function orderedMoves(moves, hint) {
-  const list = indices(moves);
-  list.sort((a, b) => moveRank(b, hint) - moveRank(a, hint));
+function ordered(columns) {
+  const open = new Set(columns);
+  const list = [];
+  for (const col of ORDER) if (open.has(col)) list.push(col);
   return list;
 }
 
-function moveRank(index, hint) {
-  let rank = POSITIONAL_WEIGHTS[index];
-  if (index === 0 || index === 7 || index === 56 || index === 63) rank += CORNER_BONUS;
-  if (index === hint) rank += 5000;
-  return rank;
-}
-
-function negamax(black, white, side, depth, alpha, beta, evaluate, table, endgameEmpty) {
-  const me = side === 0 ? black : white;
-  const opp = side === 0 ? white : black;
-  const moves = legalMoves(me, opp);
-  const empty = 64 - popcount(black | white);
-
-  if (moves === 0n) {
-    if (legalMoves(opp, me) === 0n) return outcome(me, opp);
-    return -negamax(black, white, side ^ 1, depth, -beta, -alpha, evaluate, table, endgameEmpty);
+function negamax(game, depth, alpha, beta, evaluate) {
+  if (game.over) {
+    if (game.winner === 0) return 0;
+    return -WIN + depth;
   }
-
-  const solving = empty <= endgameEmpty;
-  const limit = solving ? empty : depth;
-  if (!solving && limit <= 0) return evaluate(me, opp);
-
-  const key = keyOf(black, white, side);
-  const hit = table.get(key);
-  let hint = -1;
-  if (hit) {
-    hint = hit.move;
-    if (hit.depth >= limit) {
-      if (hit.flag === 0) return hit.score;
-      if (hit.flag === 1 && hit.score >= beta) return hit.score;
-      if (hit.flag === 2 && hit.score <= alpha) return hit.score;
-    }
-  }
-
-  const list = orderedMoves(moves, hint);
+  if (depth === 0) return evaluate(game.cells, game.side, game.side === 1 ? 2 : 1);
+  const columns = ordered(legalColumns(game));
   let best = -Infinity;
-  let bestMove = list[0];
-  let flag = 2;
   let window = alpha;
-  for (const move of list) {
-    const [nextMe, nextOpp] = applyMove(me, opp, move);
-    const nextBlack = side === 0 ? nextMe : nextOpp;
-    const nextWhite = side === 0 ? nextOpp : nextMe;
-    const score = -negamax(nextBlack, nextWhite, side ^ 1, limit - 1, -beta, -window, evaluate, table, endgameEmpty);
-    if (score > best) {
-      best = score;
-      bestMove = move;
-    }
-    if (score > window) {
-      window = score;
-      flag = 0;
-    }
-    if (window >= beta) {
-      flag = 1;
-      break;
-    }
+  for (const col of columns) {
+    const placed = placeForSearch(game, col);
+    let score;
+    if (placed.won) score = WIN + depth;
+    else if (placed.full) score = 0;
+    else score = -negamax(game, depth - 1, -beta, -window, evaluate);
+    undoPlace(game, col, placed.row);
+    if (score > best) best = score;
+    if (score > window) window = score;
+    if (window >= beta) break;
   }
-  table.set(key, { depth: limit, score: best, flag, move: bestMove });
   return best;
 }
 
-export function chooseMove(black, white, side, depth, evaluate, rng, tieWindow = 0, endgameEmpty = ENDGAME_EMPTY) {
-  const me = side === 0 ? black : white;
-  const opp = side === 0 ? white : black;
-  const moves = legalMoves(me, opp);
-  if (moves === 0n) return null;
-
-  const table = new Map();
+export function chooseMove(game, depth, evaluate, rng, tieWindow = 0) {
+  const columns = ordered(legalColumns(game));
+  if (columns.length === 0) return null;
   const scored = [];
-  for (const move of orderedMoves(moves, -1)) {
-    const [nextMe, nextOpp] = applyMove(me, opp, move);
-    const nextBlack = side === 0 ? nextMe : nextOpp;
-    const nextWhite = side === 0 ? nextOpp : nextMe;
-    const score = -negamax(nextBlack, nextWhite, side ^ 1, depth - 1, -Infinity, Infinity, evaluate, table, endgameEmpty);
-    scored.push({ move, score });
+  for (const col of columns) {
+    const placed = placeForSearch(game, col);
+    let score;
+    if (placed.won) score = WIN + depth;
+    else if (placed.full) score = 0;
+    else score = -negamax(game, depth - 1, -Infinity, Infinity, evaluate);
+    undoPlace(game, col, placed.row);
+    scored.push({ col, score });
   }
-  scored.sort((a, b) => b.score - a.score || a.move - b.move);
+  scored.sort((a, b) => b.score - a.score || a.col - b.col);
   const best = scored[0].score;
   const band = scored.filter((item) => best - item.score <= tieWindow);
-  const pick = band[rng.nextInt(band.length)];
-  return { move: pick.move, score: pick.score, band: band.length, options: scored };
+  return { ...band[rng.nextInt(band.length)], options: scored };
 }
 
 export function mulberry32(seed) {
@@ -113,8 +60,9 @@ export function mulberry32(seed) {
       let value = state;
       value = Math.imul(value ^ (value >>> 15), value | 1);
       value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-      const unit = ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-      return Math.floor(unit * limit);
+      return Math.floor((((value ^ (value >>> 14)) >>> 0) / 4294967296) * limit);
     },
   };
 }
+
+export { COLS };

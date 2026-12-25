@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "CSE 4383 adversarial-search assignment: Othello with minimax, four heuristics, and a repeatable AI-vs-AI experiment.",
+  "description": "CSE 4383 adversarial-search assignment: Connect Four with minimax, four heuristics, and a repeatable AI-vs-AI experiment.",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",

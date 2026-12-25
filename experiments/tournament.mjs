@@ -3,8 +3,7 @@ import { HEURISTICS } from "../src/heuristics.mjs";
 import { mulberry32 } from "../src/search.mjs";
 import { playMatch } from "../src/match.mjs";
 
-const DEPTH = 4;
-const ENDGAME_EMPTY = 6;
+const DEPTH = 6;
 const GAMES_PER_PAIR = 100;
 const SEED = 4383;
 
@@ -20,8 +19,7 @@ const summary = Object.fromEntries(HEURISTICS.map((item) => [item.id, {
   wins: 0,
   losses: 0,
   draws: 0,
-  discsFor: 0,
-  discsAgainst: 0,
+  moves: 0,
 }]));
 
 const pairResults = [];
@@ -29,49 +27,30 @@ const games = [];
 const started = Date.now();
 
 for (const [a, b] of pairs) {
-  const row = {
-    a: a.id,
-    b: b.id,
-    games: 0,
-    aWins: 0,
-    bWins: 0,
-    draws: 0,
-    aDiscs: 0,
-    bDiscs: 0,
-  };
+  const row = { a: a.id, b: b.id, games: 0, aWins: 0, bWins: 0, draws: 0 };
   for (let n = 0; n < GAMES_PER_PAIR; n += 1) {
-    const aIsBlack = n % 2 === 0;
-    const black = aIsBlack ? a : b;
-    const white = aIsBlack ? b : a;
-    const rng = mulberry32(SEED + games.length * 17 + 1);
-    const result = playMatch(black.fn, white.fn, DEPTH, rng, ENDGAME_EMPTY);
-    const blackDiscs = result.score.black;
-    const whiteDiscs = result.score.white;
-    const aDiscs = aIsBlack ? blackDiscs : whiteDiscs;
-    const bDiscs = aIsBlack ? whiteDiscs : blackDiscs;
+    const aIsRed = n % 2 === 0;
+    const red = aIsRed ? a : b;
+    const yellow = aIsRed ? b : a;
+    const result = playMatch(red.fn, yellow.fn, DEPTH, mulberry32(SEED + games.length * 17 + 1));
     let outcome = "draw";
-    if (result.winner === "black") outcome = aIsBlack ? "a" : "b";
-    if (result.winner === "white") outcome = aIsBlack ? "b" : "a";
+    if (result.winner === "red") outcome = aIsRed ? "a" : "b";
+    if (result.winner === "yellow") outcome = aIsRed ? "b" : "a";
     if (outcome === "a") row.aWins += 1;
     else if (outcome === "b") row.bWins += 1;
     else row.draws += 1;
     row.games += 1;
-    row.aDiscs += aDiscs;
-    row.bDiscs += bDiscs;
-    addSummary(a.id, outcome === "a", outcome === "b", outcome === "draw", aDiscs, bDiscs);
-    addSummary(b.id, outcome === "b", outcome === "a", outcome === "draw", bDiscs, aDiscs);
+    add(a.id, outcome === "a", outcome === "b", outcome === "draw", result.moves);
+    add(b.id, outcome === "b", outcome === "a", outcome === "draw", result.moves);
     games.push({
       n: games.length + 1,
-      black: black.id,
-      white: white.id,
+      red: red.id,
+      yellow: yellow.id,
       winner: result.winner,
-      blackDiscs,
-      whiteDiscs,
-      moves: result.moves.join(" "),
+      moves: result.moves,
+      line: result.log,
     });
-    if ((n + 1) % 25 === 0) {
-      console.log(`${a.id} vs ${b.id}: ${n + 1}/${GAMES_PER_PAIR}  ${elapsed()}`);
-    }
+    if ((n + 1) % 25 === 0) console.log(`${a.id} vs ${b.id}: ${n + 1}/${GAMES_PER_PAIR}  ${Math.round((Date.now() - started) / 1000)}s`);
   }
   pairResults.push(row);
   writeFileSync(new URL("./results.json", import.meta.url), JSON.stringify(snapshot(), null, 2));
@@ -81,19 +60,13 @@ for (const [a, b] of pairs) {
 writeFileSync(new URL("./results.json", import.meta.url), JSON.stringify(snapshot(), null, 2));
 console.log("TOURNAMENT DONE");
 
-function addSummary(id, win, loss, draw, discsFor, discsAgainst) {
+function add(id, win, loss, draw, moves) {
   const row = summary[id];
   row.games += 1;
   row.wins += win ? 1 : 0;
   row.losses += loss ? 1 : 0;
   row.draws += draw ? 1 : 0;
-  row.discsFor += discsFor;
-  row.discsAgainst += discsAgainst;
-}
-
-function elapsed() {
-  const seconds = Math.round((Date.now() - started) / 1000);
-  return seconds + "s";
+  row.moves += moves;
 }
 
 function snapshot() {
@@ -103,19 +76,16 @@ function snapshot() {
       ...row,
       winRate: row.games ? Number((row.wins / row.games).toFixed(4)) : 0,
       drawRate: row.games ? Number((row.draws / row.games).toFixed(4)) : 0,
-      avgDiscsFor: row.games ? Number((row.discsFor / row.games).toFixed(2)) : 0,
-      avgDiscsAgainst: row.games ? Number((row.discsAgainst / row.games).toFixed(2)) : 0,
-      avgMargin: row.games ? Number(((row.discsFor - row.discsAgainst) / row.games).toFixed(2)) : 0,
+      avgMoves: row.games ? Number((row.moves / row.games).toFixed(2)) : 0,
     };
-  }).sort((a, b) => b.wins - a.wins || b.avgMargin - a.avgMargin);
+  }).sort((a, b) => b.wins - a.wins || a.avgMoves - b.avgMoves);
   return {
-    game: "Othello",
+    game: "Connect Four",
     depth: DEPTH,
-    endgameEmpty: ENDGAME_EMPTY,
     gamesPerPair: GAMES_PER_PAIR,
     seed: SEED,
     tieBreak: "uniform among moves with the same evaluation",
-    colors: "alternating, 50 games each color",
+    colors: "alternating, 50 games as red and 50 as yellow",
     finishedPairs: pairResults.length,
     pairCount: pairs.length,
     complete: pairResults.length === pairs.length,

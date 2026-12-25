@@ -1,37 +1,48 @@
 import { writeFileSync } from "node:fs";
-import { applyMove, createGame, legalMoves, indices, playMove, scoreOf, winnerOf } from "../src/othello.mjs";
-import { HEURISTICS, mobility } from "../src/heuristics.mjs";
+import { createGame, drop, legalColumns, placeForSearch, undoPlace, winnerOf } from "../src/connect4.mjs";
+import { HEURISTICS, windowsOf } from "../src/heuristics.mjs";
 import { chooseMove, mulberry32 } from "../src/search.mjs";
 
-const CORNERS = new Set([0, 7, 56, 63]);
-const DANGER = new Map([
-  [9, 0], [14, 7], [49, 56], [54, 63],
-  [1, 0], [8, 0], [6, 7], [15, 7],
-  [57, 56], [48, 56], [62, 63], [55, 63],
-]);
-
-function cornerEmpty(me, opp, index) {
-  const marker = 1n << BigInt(index);
-  return ((me | opp) & marker) === 0n;
+function winsNow(game, col, player) {
+  const row = game.heights[col];
+  game.cells[row * 7 + col] = player;
+  const won = row >= 0 && winsAt(game, row, col, player);
+  game.cells[row * 7 + col] = 0;
+  return won;
 }
 
-function humanMove(me, opp) {
-  const list = indices(legalMoves(me, opp));
-  const corners = list.filter((index) => CORNERS.has(index));
-  if (corners.length) return corners[0];
-  const safe = list.filter((index) => {
-    const corner = DANGER.get(index);
-    return corner === undefined || !cornerEmpty(me, opp, corner);
-  });
-  const pool = safe.length ? safe : list;
-  let best = pool[0];
+function winsAt(game, row, col, player) {
+  const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (const [dr, dc] of directions) {
+    let count = 1;
+    for (const sign of [1, -1]) {
+      let r = row + dr * sign;
+      let c = col + dc * sign;
+      while (r >= 0 && r < 6 && c >= 0 && c < 7 && game.cells[r * 7 + c] === player) {
+        count += 1;
+        r += dr * sign;
+        c += dc * sign;
+      }
+    }
+    if (count >= 4) return true;
+  }
+  return false;
+}
+
+function humanColumn(game) {
+  const columns = legalColumns(game);
+  for (const col of columns) if (winsNow(game, col, game.side)) return col;
+  const opponent = game.side === 1 ? 2 : 1;
+  for (const col of columns) if (winsNow(game, col, opponent)) return col;
+  let best = columns[0];
   let bestScore = -Infinity;
-  for (const move of pool) {
-    const [nextMe, nextOpp] = applyMove(me, opp, move);
-    const score = -mobility(nextOpp, nextMe);
-    if (score > bestScore || (score === bestScore && move < best)) {
+  for (const col of columns) {
+    const placed = placeForSearch(game, col);
+    const score = windowsOf(game.cells, placed.player, placed.player === 1 ? 2 : 1) + (col === 3 ? 5 : 0);
+    undoPlace(game, col, placed.row);
+    if (score > bestScore) {
       bestScore = score;
-      best = move;
+      best = col;
     }
   }
   return best;
@@ -40,32 +51,21 @@ function humanMove(me, opp) {
 const games = [];
 for (const heuristic of HEURISTICS) {
   const game = createGame();
-  const rng = mulberry32(4383 + heuristic.id.length * 97);
-  let guard = 0;
-  while (!game.over && guard < 80) {
-    guard += 1;
-    if (legalMoves(game.side === 0 ? game.black : game.white, game.side === 0 ? game.white : game.black) === 0n) break;
-    if (game.side === 0) {
-      const move = humanMove(game.black, game.white);
-      playMove(game, move);
-    } else {
-      const choice = chooseMove(game.black, game.white, 1, 4, heuristic.fn, rng, 0, 6);
-      playMove(game, choice.move);
-    }
+  const rng = mulberry32(4383);
+  while (!game.over) {
+    if (game.side === 1) drop(game, humanColumn(game));
+    else drop(game, chooseMove(game, 6, heuristic.fn, rng).col);
   }
-  const score = scoreOf(game);
   games.push({
-    human: "black",
+    human: "red",
     opponent: heuristic.id,
-    depth: 4,
-    plan: "corner, then avoid X and C beside an empty corner, then minimize opponent mobility",
+    depth: 6,
+    plan: "win now, otherwise block, otherwise the one-move window score",
     winner: winnerOf(game),
-    blackDiscs: score.black,
-    whiteDiscs: score.white,
-    moves: game.log.map((item) => item.move).join(" "),
+    moves: game.log.length,
+    line: game.log.map((item) => item.col).join(" "),
   });
-  if (!game.over) throw new Error(heuristic.id + " did not finish");
-  console.log(heuristic.id, score.black + "-" + score.white, "empty", score.empty, winnerOf(game));
+  console.log(heuristic.id, winnerOf(game), game.log.length, "plies");
 }
 
 writeFileSync(new URL("./human-games.json", import.meta.url), JSON.stringify(games, null, 2));
