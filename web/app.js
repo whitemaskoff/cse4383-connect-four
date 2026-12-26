@@ -309,7 +309,7 @@ function thunk() {
 
 async function loadBatch() {
   try {
-    const response = await fetch("/experiments/results.json?ts=" + Date.now());
+    const response = await fetch("../experiments/results.json?ts=" + Date.now());
     if (!response.ok) throw new Error("missing");
     const data = await response.json();
     if (data.game !== "Connect Four") throw new Error("old");
@@ -348,7 +348,7 @@ function wait(ms) {
 async function loadHumanScores() {
   const target = document.querySelector("#human-scores");
   try {
-    const response = await fetch("/experiments/human-games.json?ts=" + Date.now());
+    const response = await fetch("../experiments/human-games.json?ts=" + Date.now());
     if (!response.ok) throw new Error("missing");
     const games = await response.json();
     const table = document.createElement("table");

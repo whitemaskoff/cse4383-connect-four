@@ -17,7 +17,11 @@ const types = {
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   let pathname = decodeURIComponent(url.pathname);
-  if (pathname === "/") pathname = "/web/index.html";
+  if (pathname === "/") {
+    response.writeHead(302, { Location: "/web/index.html" });
+    response.end();
+    return;
+  }
   const file = normalize(join(root, pathname));
   if (!file.startsWith(normalize(root))) {
     response.writeHead(403);
