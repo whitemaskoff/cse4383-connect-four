@@ -24,7 +24,7 @@ function run(text, opts = {}) {
 }
 function para(text, opts = {}) {
   return new Paragraph({
-    spacing: { before: opts.before ?? 0, after: opts.after ?? 160, line: 276 },
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 80, line: 240 },
     alignment: opts.align,
     children: [run(text, opts)],
   });
@@ -32,15 +32,15 @@ function para(text, opts = {}) {
 function h1(text) {
   return new Paragraph({
     heading: HeadingLevel.HEADING_1,
-    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: "1F4D36", space: 1 } },
-    spacing: { before: 280, after: 160 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "1F4D36", space: 1 } },
+    spacing: { before: 160, after: 80 },
     children: [run(text, { bold: true, size: 32 })],
   });
 }
 function h2(text) {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
-    spacing: { before: 220, after: 100 },
+    spacing: { before: 120, after: 60 },
     children: [run(text, { bold: true, size: 26 })],
   });
 }
@@ -89,7 +89,7 @@ function page() {
 function codeBlock(source) {
   return source.replace(/\t/g, "  ").split("\n").map((line) => new Paragraph({
     spacing: { before: 0, after: 0, line: 240 },
-    children: [run(line.length ? line : " ", { font: "Consolas", size: 16 })],
+    children: [run(line.length ? line : " ", { font: "Consolas", size: 15 })],
   }));
 }
 
@@ -117,67 +117,80 @@ const humanRows = humans.map((game) => [
   game.winner === "yellow" ? "0-1" : game.winner === "red" ? "1-0" : "draw",
 ]);
 
+const logo = readFileSync(new URL("./images/iubat-logo.png", import.meta.url));
 const children = [];
-children.push(para("IUBAT — International University of Business Agriculture and Technology", { bold: true, size: 20, align: AlignmentType.CENTER, color: "1F4D36", after: 80 }));
-children.push(para("Department of Computer Science and Engineering", { size: 20, align: AlignmentType.CENTER, after: 200 }));
-children.push(para("CSE 4383", { bold: true, size: 36, align: AlignmentType.CENTER, after: 40 }));
-children.push(para("Artificial Intelligence and Expert Systems", { size: 28, align: AlignmentType.CENTER, after: 80 }));
-children.push(para("Evaluation Tool Assignment", { bold: true, size: 32, align: AlignmentType.CENTER, after: 200 }));
-children.push(para("Connect Four with adversarial search and four heuristics", { italics: true, size: 24, align: AlignmentType.CENTER, after: 280 }));
-children.push(new Table({
-  width: { size: CONTENT, type: WidthType.DXA },
-  columnWidths: [2400, 7346],
-  rows: [
-    ["Course code", "CSE 4383"],
-    ["Course title", "Artificial Intelligence and Expert Systems"],
-    ["Section", "I"],
-    ["Instructor", "Saha Kuljit Shantanu, Lecturer, Department of CSE"],
-    ["Submission date", "26 December 2026"],
-    ["Student", "Sazzat Zilan"],
-    ["Serial", "________"],
-    ["ID", "________"],
-    ["Members", "One. The brief allows a group of at most three."],
-    ["Repository", "https://github.com/whitemaskoff/cse4383-connect-four"],
-  ].map(([label, value]) => new TableRow({ children: [cell(label, 2400, true), cell(value, 7346)] })),
+children.push(new Paragraph({
+  alignment: AlignmentType.CENTER,
+  spacing: { before: 0, after: 60 },
+  children: [new ImageRun({
+    type: "png",
+    data: logo,
+    transformation: { width: 92, height: 92 },
+    altText: { name: "IUBAT logo", description: "Official IUBAT emblem", title: "IUBAT" },
+  })],
 }));
-children.push(para("Hard copy at class time on 26 December 2026. Soft copy of this .docx on Classroom by 11:59 PM the same day. The code zip uses the same serial and ID in its name. Serial and ID were not printed on the Classroom page, so those two blanks are filled by hand before upload, and the file is renamed to serial_ID.docx.", { before: 160 }));
+children.push(para("IUBAT—International University of Business Agriculture and Technology", { bold: true, size: 22, align: AlignmentType.CENTER, color: "008102", after: 40 }));
+children.push(para("Department of Computer Science and Engineering", { size: 20, align: AlignmentType.CENTER, color: "008102", after: 160 }));
+children.push(para("Assignment On", { bold: true, size: 24, align: AlignmentType.CENTER, after: 20 }));
+children.push(para("Connect Four with Adversarial Search", { bold: true, size: 26, align: AlignmentType.CENTER, after: 40 }));
+children.push(para("Evaluation Tool Assignment", { size: 20, align: AlignmentType.CENTER, after: 160 }));
+children.push(para("Course Code : CSE 4383", { size: 20, align: AlignmentType.CENTER, after: 20 }));
+children.push(para("Course Title : Artificial Intelligence and Expert Systems", { size: 20, align: AlignmentType.CENTER, after: 20 }));
+children.push(para("Section : I", { size: 20, align: AlignmentType.CENTER, after: 160 }));
+children.push(para("Submitted To", { bold: true, size: 22, align: AlignmentType.CENTER, after: 40 }));
+children.push(para("Saha Kuljit Shantanu", { size: 20, align: AlignmentType.CENTER, after: 0 }));
+children.push(para("Lecturer, Department of CSE", { size: 20, align: AlignmentType.CENTER, after: 0 }));
+children.push(para("IUBAT", { size: 20, align: AlignmentType.CENTER, after: 160 }));
+children.push(para("Submitted By", { bold: true, size: 22, align: AlignmentType.CENTER, after: 80 }));
+children.push(table(
+  ["", "Name", "ID", "Section", "Serial", "Program"],
+  [
+    ["1", "Sazzat Zilan Sifat", "22103292", "I", "", "BCSE"],
+    ["2", "", "", "I", "", "BCSE"],
+  ],
+  [600, 3146, 1600, 1200, 1400, 1800],
+));
+children.push(para("Date of Submission : 26 December 2026", { size: 20, align: AlignmentType.CENTER, before: 160, after: 40 }));
+children.push(para("Repository : https://github.com/whitemaskoff/cse4383-connect-four", { size: 18, align: AlignmentType.CENTER, after: 0 }));
 children.push(page());
 
 children.push(h1("Assignment question"));
 children.push(para("Company X makes two-player games. A child who arrives first has to wait for an opponent. The company wants a competitive computer opponent, and an experiment that shows which way of judging a position is the strongest."));
 children.push(para("Two agents play at least 100 games with at least four heuristics. The experiment reports the win-loss ratio and names the best heuristic. A person then plays each heuristic. The game may be Connect Four. Tic-tac-toe is not allowed."));
 children.push(para("The required product is an adversarial-search program, the win-loss ratio for every heuristic, a justified choice of the best heuristic, human-versus-computer scores, a GitHub record of the work, and this report in the order the brief demands. The KPA justification closes the report."));
-children.push(page());
 
-children.push(h1("Rubric for the member"));
-children.push(para("Name: Sazzat Zilan. Section: I. Serial: ________. ID: ________. Obtained marks are left blank for the instructor."));
-children.push(table(
-  ["Criterion", "Max", "What excellent work shows", "Mark"],
-  [
-    ["Problem understanding", "20", "The game, the game tree, and the reason for the design are clear.", ""],
-    ["Adversarial search and heuristics", "20", "Minimax is correct, four heuristics are real, and both kinds of play work.", ""],
-    ["Experimental results", "20", "100 AI games for each heuristic, plus a human game against each, with scores.", ""],
-    ["Result analysis", "20", "The comparison is tied to the numbers and the best heuristic is justified.", ""],
-    ["Report, presentation, and viva", "20", "The report follows the required order and the work can be explained.", ""],
-  ],
-  [2800, 800, 5146, 1000],
-));
-children.push(para("Total maximum: 100. Obtained marks are left blank for the instructor.", { before: 120 }));
-children.push(page());
+children.push(h1("Rubric"));
+for (const member of [
+  ["1", "Sazzat Zilan Sifat", "22103292"],
+  ["2", "", ""],
+]) {
+  children.push(para("Member " + member[0] + "    Name: " + (member[1] || "____________________") + "    ID: " + (member[2] || "____________") + "    Section: I    Serial: ________", { after: 60 }));
+  children.push(table(
+    ["Criterion", "Max", "What excellent work shows", "Mark"],
+    [
+      ["Problem understanding", "20", "The game, the game tree, and the reason for the design are clear.", ""],
+      ["Adversarial search and heuristics", "20", "Minimax is correct, four heuristics are real, and both kinds of play work.", ""],
+      ["Experimental results", "20", "100 AI games for each heuristic, plus a human game against each, with scores.", ""],
+      ["Result analysis", "20", "The comparison is tied to the numbers and the best heuristic is justified.", ""],
+      ["Report, presentation, and viva", "20", "The report follows the required order and the work can be explained.", ""],
+    ],
+    [2800, 800, 5146, 1000],
+  ));
+  children.push(para("Total : 100. Marks are left blank for the instructor.", { before: 40, after: 120 }));
+}
 
 children.push(h1("Contents"));
 for (const line of [
-  "1. Introduction: problem, game tree, and adversarial search",
+  "1. Introduction",
   "2. Objectives, tasks, and background study",
-  "3. Methodology, with snapshots of play",
-  "4. Findings, comparison, stack, and how the requirements are met",
-  "5. Conclusion: the heuristic for Company X",
+  "3. Methodology",
+  "4. Findings and comparison",
+  "5. Conclusion",
   "6. Source code",
   "7. KPA justification",
 ]) {
-  children.push(para(line, { after: 80 }));
+  children.push(para(line, { after: 40 }));
 }
-children.push(page());
 
 children.push(h1("1. Introduction"));
 children.push(para("Connect Four is played on a grid of seven columns and six rows. Red plays first. A move chooses a column, and the disc falls to the lowest empty cell in that column. Four discs of one color in a horizontal, vertical, or diagonal line win. If the board fills with no such line, the game is a draw."));
@@ -214,11 +227,11 @@ const opening = new URL("./images/opening.png", import.meta.url);
 const midgame = new URL("./images/midgame.png", import.meta.url);
 const batch = new URL("./images/batch.png", import.meta.url);
 if (existsSync(opening)) {
-  children.push(png(opening, 520));
+  children.push(png(opening, 420));
   children.push(caption("Figure 1. The empty board. Red moves first. Any of the seven columns is legal."));
 }
 if (existsSync(midgame)) {
-  children.push(png(midgame, 520));
+  children.push(png(midgame, 420));
   children.push(caption("Figure 2. A game in progress. The white dot marks the disc that was just played."));
 }
 
@@ -237,7 +250,7 @@ children.push(para(worst.name + " is last: " + worst.wins + " wins and " + worst
 children.push(para(reasonText(summary)));
 children.push(para("Depth 6 is what makes the heuristic more than a one-move reflex. The agent sees its column, the reply, and four more plies, and it assumes the opponent answers with the best column under the same score. A heuristic that cannot see a threat still loses when the search is looking at a board the other heuristic has learned to call bad. Color was swapped every game, so a heuristic that only wins as Red does not get a free 50 percent."));
 if (existsSync(batch)) {
-  children.push(png(batch, 560));
+  children.push(png(batch, 440));
   children.push(caption("Figure 3. The same totals on the experiment panel."));
 }
 
@@ -276,7 +289,6 @@ for (const file of ["src/connect4.mjs", "src/heuristics.mjs", "src/search.mjs", 
   children.push(...codeBlock(readFileSync(new URL("../" + file, import.meta.url), "utf8")));
 }
 
-children.push(page());
 children.push(h1("7. KPA justification"));
 children.push(para("This section answers the KPA sheet for PO2. The attributes are K3, K4, P1, P2, and P3."));
 children.push(h2("K3 and K4, and P1, depth of knowledge"));
@@ -292,19 +304,28 @@ const doc = new Document({
   styles: {
     default: { document: { run: { font: "Arial", size: 22 } } },
     paragraphStyles: [
-      { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: "Arial", size: 32, bold: true, color: ink }, paragraph: { spacing: { before: 280, after: 160 }, outlineLevel: 0 } },
-      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: "Arial", size: 26, bold: true, color: ink }, paragraph: { spacing: { before: 220, after: 100 }, outlineLevel: 1 } },
+      { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: "Arial", size: 28, bold: true, color: ink }, paragraph: { spacing: { before: 160, after: 80 }, outlineLevel: 0 } },
+      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: "Arial", size: 24, bold: true, color: ink }, paragraph: { spacing: { before: 120, after: 60 }, outlineLevel: 1 } },
     ],
   },
   sections: [{
-    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1008, bottom: 1008, left: 1080, right: 1080 } } },
-    headers: { default: new Header({ children: [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: "1F4D36", space: 1 } }, spacing: { after: 120 }, children: [run("CSE 4383  ·  Connect Four Lab  ·  Section I", { size: 18, color: muted })] })] }) },
-    footers: { default: new Footer({ children: [new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 8, color: "1F4D36", space: 1 } }, spacing: { before: 80 }, children: [run("IUBAT  ·  Artificial Intelligence and Expert Systems  ·  Page ", { size: 18, color: muted }), new TextRun({ children: [PageNumber.CURRENT], font: "Arial", size: 18, color: muted })] })] }) },
+    properties: {
+      titlePage: true,
+      page: { size: { width: 11906, height: 16838 }, margin: { top: 720, bottom: 720, left: 900, right: 900 } },
+    },
+    headers: {
+      first: new Header({ children: [new Paragraph("")] }),
+      default: new Header({ children: [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "1F4D36", space: 1 } }, spacing: { after: 60 }, children: [run("CSE 4383  ·  Section I  ·  Sazzat Zilan Sifat  ·  22103292", { size: 16, color: muted })] })] }),
+    },
+    footers: {
+      first: new Footer({ children: [new Paragraph("")] }),
+      default: new Footer({ children: [new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 6, color: "1F4D36", space: 1 } }, spacing: { before: 40 }, alignment: AlignmentType.CENTER, children: [run("Page ", { size: 16, color: muted }), new TextRun({ children: [PageNumber.CURRENT], font: "Arial", size: 16, color: muted })] })] }),
+    },
     children,
   }],
 });
 
-const out = new URL("./CSE4383_SectionI_ConnectFour_Report.docx", import.meta.url);
+const out = new URL("./22103292_ConnectFour_Report.docx", import.meta.url);
 writeFileSync(out, await Packer.toBuffer(doc));
 console.log("wrote report");
 
